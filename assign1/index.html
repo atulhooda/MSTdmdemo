@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MST Visualizer — Kruskal's Algorithm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://www.geogebra.org/apps/deployggb.js"></script>
+<style>
+  :root {
+    --bg-0: #07070d;
+    --bg-1: #0f0f1a;
+    --bg-2: #161624;
+    --surface: rgba(22, 22, 36, 0.72);
+    --surface-hi: rgba(32, 32, 52, 0.85);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-hi: rgba(255, 255, 255, 0.16);
+    --text: #e8e8f5;
+    --text-dim: #9a9ab0;
+    --text-faint: #5e5e7a;
+    --accent: #7c5cff;        /* violet */
+    --accent-2: #00e5ff;      /* cyan */
+    --accent-3: #ff3d8b;      /* pink */
+    --success: #29d68a;
+    --danger: #ff5c7a;
+    --warn: #ffb547;
+    --shadow: 0 20px 60px -20px rgba(124, 92, 255, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg-0);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 28px 22px 60px;
+    overflow-x: hidden;
+    position: relative;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Animated background blobs */
+  body::before, body::after {
+    content: '';
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.35;
+    z-index: -1;
+    pointer-events: none;
+    animation: float 18s ease-in-out infinite;
+  }
+  body::before {
+    width: 520px; height: 520px;
+    background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+    top: -180px; left: -120px;
+  }
+  body::after {
+    width: 620px; height: 620px;
+    background: radial-gradient(circle, var(--accent-2) 0%, transparent 70%);
+    bottom: -260px; right: -160px;
+    animation-delay: -9s;
+  }
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50%      { transform: translate(40px, -30px) scale(1.08); }
+  }
+
+  /* Subtle grid overlay */
+  body > .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 44px 44px;
+    z-index: -1;
+    pointer-events: none;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+
+  header {
+    max-width: 1320px;
+    margin: 0 auto 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-mark {
+    width: 48px; height: 48px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 10px 30px -8px rgba(124, 92, 255, 0.6);
+    position: relative;
+  }
+  .logo-mark svg { width: 26px; height: 26px; }
+
+  header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #fff 0%, var(--accent-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  header .subtitle {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    margin-top: 2px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text-dim);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .badge .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+    box-shadow: 0 0 10px var(--success);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .container {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 22px;
+  }
+  @media (max-width: 1020px) {
+    .container { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px;
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border-hi), transparent);
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+  .panel-title::before {
+    content: '';
+    width: 4px; height: 16px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+  }
+
+  #canvasWrap {
+    position: relative;
+    background:
+      radial-gradient(circle at 30% 20%, rgba(124, 92, 255, 0.12) 0%, transparent 50%),
+      radial-gradient(circle at 70% 80%, rgba(0, 229, 255, 0.10) 0%, transparent 50%),
+      #0a0a14;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  #canvasWrap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+  }
+  #cityCanvas {
+    display: block;
+    width: 100%;
+    height: 520px;
+    cursor: crosshair;
+    position: relative;
+    z-index: 1;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  button {
+    background: var(--surface-hi);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 500;
+    font-size: 0.86rem;
+    letter-spacing: 0.01em;
+    transition: all 0.18s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+  button:hover {
+    border-color: var(--border-hi);
+    background: rgba(45, 45, 70, 0.9);
+    transform: translateY(-1px);
+  }
+  button:active { transform: translateY(0) scale(0.98); }
+
+  button.primary {
+    background: linear-gradient(135deg, var(--accent) 0%, #5b3ce0 100%);
+    border-color: transparent;
+    color: white;
+    font-weight: 600;
+    box-shadow: 0 6px 20px -6px rgba(124, 92, 255, 0.6);
+  }
+  button.primary:hover {
+    box-shadow: 0 10px 28px -6px rgba(124, 92, 255, 0.8);
+    background: linear-gradient(135deg, #8b6dff 0%, #6b4cff 100%);
+  }
+  button.success {
+    background: linear-gradient(135deg, var(--success) 0%, #1ab86e 100%);
+    border-color: transparent;
+    color: white;
+    font-weight: 600;
+    box-shadow: 0 6px 20px -6px rgba(41, 214, 138, 0.5);
+  }
+  button.success:hover { background: linear-gradient(135deg, #3fe39b 0%, #25c47b 100%); }
+  button.danger {
+    background: rgba(255, 92, 122, 0.12);
+    border-color: rgba(255, 92, 122, 0.3);
+    color: var(--danger);
+  }
+  button.danger:hover {
+    background: rgba(255, 92, 122, 0.2);
+    border-color: rgba(255, 92, 122, 0.5);
+  }
+
+  .legend {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: rgba(0, 0, 0, 0.22);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    font-size: 0.82rem;
+    color: var(--text-dim);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .swatch { width: 22px; height: 3px; border-radius: 2px; }
+  .swatch.dot { width: 12px; height: 12px; border-radius: 50%; }
+
+  .algo-info {
+    margin-top: 14px;
+    padding: 14px 16px;
+    background: linear-gradient(135deg, rgba(124, 92, 255, 0.08) 0%, rgba(0, 229, 255, 0.05) 100%);
+    border: 1px solid rgba(124, 92, 255, 0.2);
+    border-radius: 12px;
+    font-size: 0.86rem;
+    line-height: 1.6;
+    color: var(--text-dim);
+  }
+  .algo-info strong {
+    color: var(--text);
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  /* Stat cards */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .stat-card {
+    padding: 14px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    transition: border-color 0.2s;
+  }
+  .stat-card:hover { border-color: var(--border-hi); }
+  .stat-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-faint);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .stat-card.highlight {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, rgba(41, 214, 138, 0.12) 0%, rgba(0, 229, 255, 0.08) 100%);
+    border-color: rgba(41, 214, 138, 0.3);
+  }
+  .stat-card.highlight .stat-value {
+    background: linear-gradient(90deg, var(--success) 0%, var(--accent-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-size: 1.9rem;
+  }
+
+  .step-list {
+    max-height: 280px;
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: var(--text-dim);
+  }
+  .step-list::-webkit-scrollbar { width: 6px; }
+  .step-list::-webkit-scrollbar-track { background: transparent; }
+  .step-list::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 3px; }
+  .step-list .accept { color: var(--success); }
+  .step-list .reject { color: var(--danger); opacity: 0.85; }
+  .step-list div {
+    padding: 3px 6px;
+    border-radius: 4px;
+  }
+  .step-list .accept::before { content: '+ '; font-weight: 700; }
+  .step-list .reject::before { content: '− '; font-weight: 700; }
+
+  #ggb-element {
+    width: 100%;
+    min-height: 480px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: white;
+  }
+  .ggb-note {
+    font-size: 0.86rem;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+  }
+
+  footer {
+    text-align: center;
+    color: var(--text-faint);
+    margin-top: 36px;
+    font-size: 0.82rem;
+    letter-spacing: 0.02em;
+  }
+  footer span {
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .kbd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem;
+    padding: 2px 6px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-dim);
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<header>
+  <div class="brand">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="6" cy="6" r="2.2"/>
+        <circle cx="18" cy="6" r="2.2"/>
+        <circle cx="6" cy="18" r="2.2"/>
+        <circle cx="18" cy="18" r="2.2"/>
+        <circle cx="12" cy="12" r="2.2"/>
+        <line x1="6" y1="6" x2="12" y2="12"/>
+        <line x1="18" y1="6" x2="12" y2="12"/>
+        <line x1="6" y1="18" x2="12" y2="12"/>
+      </svg>
+    </div>
+    <div>
+      <h1>MST Visualizer</h1>
+      <div class="subtitle">Connect cities at minimum cost — Kruskal's Algorithm</div>
+    </div>
+  </div>
+  <div class="badge">
+    <span class="dot"></span>
+    Discrete Mathematics · Interactive Demo
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Network Canvas</div>
+      <div style="font-size: 0.78rem; color: var(--text-faint);">
+        Click empty space to add a city
+      </div>
+    </div>
+
+    <div id="canvasWrap">
+      <canvas id="cityCanvas"></canvas>
+    </div>
+
+    <div class="controls">
+      <button id="btnAdd" class="success">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add City Mode
+      </button>
+      <button id="btnRun" class="primary">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+        Run Kruskal
+      </button>
+      <button id="btnAnimate">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 15,15"/></svg>
+        Animate
+      </button>
+      <button id="btnSample">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7"/><polyline points="21 4 21 10 15 10"/></svg>
+        Load Sample
+      </button>
+      <button id="btnClear" class="danger">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 01-2 2H9a2 2 0 01-2-2L5 6"/></svg>
+        Clear
+      </button>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="swatch dot" style="background:var(--accent-3); box-shadow: 0 0 8px var(--accent-3);"></span>City Node</div>
+      <div class="legend-item"><span class="swatch" style="background:rgba(255,255,255,0.18);"></span>Possible Edge</div>
+      <div class="legend-item"><span class="swatch" style="background:var(--success); box-shadow: 0 0 8px var(--success);"></span>MST Edge</div>
+    </div>
+
+    <div class="algo-info">
+      <strong>How Kruskal's Algorithm works</strong>
+      Sort all edges by weight. Pick the smallest edge that does not form a cycle (using Union-Find). Repeat until <code style="font-family: 'JetBrains Mono', monospace; color: var(--accent-2);">V − 1</code> edges are chosen — the result is the Minimum Spanning Tree.
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Live Results</div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Cities (V)</div>
+        <div class="stat-value" id="statV">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Edges (E)</div>
+        <div class="stat-value" id="statE">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">MST Edges</div>
+        <div class="stat-value" id="statMSTedges">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Status</div>
+        <div class="stat-value" id="statStatus" style="font-size: 0.95rem; padding-top: 8px;">Idle</div>
+      </div>
+      <div class="stat-card highlight">
+        <div class="stat-label">Minimum Total Cost</div>
+        <div class="stat-value" id="statCost">0</div>
+      </div>
+    </div>
+
+    <div class="panel-title" style="margin-bottom: 10px;">Algorithm Trace</div>
+    <div class="step-list" id="steps">
+      <div style="color: var(--text-faint); font-style: italic;">Add cities to begin...</div>
+    </div>
+  </div>
+
+  <div class="panel" style="grid-column: 1 / -1;">
+    <div class="panel-header">
+      <div class="panel-title">GeoGebra · Geometric Construction</div>
+    </div>
+    <p class="ggb-note">
+      A parallel geometric visualization. Drag points <span class="kbd">A</span> <span class="kbd">B</span> <span class="kbd">C</span> <span class="kbd">D</span> <span class="kbd">E</span> to reshape the network and observe how distances change.
+    </p>
+    <div id="ggb-element"></div>
+  </div>
+
+</div>
+
+<footer>
+  <span>MST Visualizer</span> · Kruskal's Algorithm · Java Applet ported to JavaScript + GeoGebra
+</footer>
+
+<script>
+/* ============================================================
+   MST Visualizer using Kruskal's Algorithm with Union-Find
+   ============================================================ */
+
+const canvas = document.getElementById('cityCanvas');
+const ctx = canvas.getContext('2d');
+
+let cities = [];
+let edges = [];
+let mstEdges = [];
+let mode = 'add';
+let animateTimer = null;
+
+const cityNames = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N'];
+
+const COLORS = {
+  edgeFaint: 'rgba(255, 255, 255, 0.14)',
+  edgeLabel: 'rgba(180, 180, 210, 0.7)',
+  mst: '#29d68a',
+  mstGlow: 'rgba(41, 214, 138, 0.4)',
+  city: '#ff3d8b',
+  cityRing: 'rgba(255, 61, 139, 0.35)',
+  cityLabel: '#ffffff'
+};
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  canvas.style.width = rect.width + 'px';
+  canvas.style.height = rect.height + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+window.addEventListener('resize', resizeCanvas);
+
+function dist(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y;
+  return Math.sqrt(dx*dx + dy*dy);
+}
+
+function buildEdges() {
+  edges = [];
+  for (let i = 0; i < cities.length; i++) {
+    for (let j = i+1; j < cities.length; j++) {
+      edges.push({
+        u: i, v: j,
+        w: Math.round(dist(cities[i], cities[j]))
+      });
+    }
+  }
+}
+
+class DSU {
+  constructor(n) {
+    this.p = Array.from({length:n}, (_,i)=>i);
+    this.r = new Array(n).fill(0);
+  }
+  find(x) {
+    while (this.p[x] !== x) {
+      this.p[x] = this.p[this.p[x]];
+      x = this.p[x];
+    }
+    return x;
+  }
+  union(a, b) {
+    const ra = this.find(a), rb = this.find(b);
+    if (ra === rb) return false;
+    if (this.r[ra] < this.r[rb]) this.p[ra] = rb;
+    else if (this.r[ra] > this.r[rb]) this.p[rb] = ra;
+    else { this.p[rb] = ra; this.r[ra]++; }
+    return true;
+  }
+}
+
+function setStatus(text, color) {
+  const el = document.getElementById('statStatus');
+  el.textContent = text;
+  el.style.color = color || 'var(--text)';
+}
+
+function runKruskal(animated = false) {
+  buildEdges();
+  mstEdges = [];
+  const stepsDiv = document.getElementById('steps');
+  stepsDiv.innerHTML = '';
+
+  if (cities.length < 2) {
+    stepsDiv.innerHTML = '<div style="color: var(--warn);">Need at least 2 cities to build a tree.</div>';
+    setStatus('Waiting', 'var(--warn)');
+    updateStats();
+    draw();
+    return;
+  }
+
+  setStatus(animated ? 'Animating' : 'Running', 'var(--accent-2)');
+  const sorted = [...edges].sort((a,b) => a.w - b.w);
+  const dsu = new DSU(cities.length);
+
+  let stepNum = 1;
+  let idx = 0;
+
+  function processNext() {
+    if (idx >= sorted.length || mstEdges.length === cities.length - 1) {
+      const line = document.createElement('div');
+      const total = mstEdges.reduce((s,e)=>s+e.w,0);
+      line.innerHTML = `<span style="color: var(--accent-2); font-weight: 600;">→ Done.</span> MST has ${mstEdges.length} edges, total cost = <strong style="color: var(--success);">${total}</strong>`;
+      line.style.borderTop = '1px solid var(--border)';
+      line.style.marginTop = '6px';
+      line.style.paddingTop = '8px';
+      stepsDiv.appendChild(line);
+      stepsDiv.scrollTop = stepsDiv.scrollHeight;
+      setStatus('Complete', 'var(--success)');
+      updateStats();
+      draw();
+      return;
+    }
+    const e = sorted[idx++];
+    const a = cityNames[e.u], b = cityNames[e.v];
+    const line = document.createElement('div');
+    if (dsu.union(e.u, e.v)) {
+      mstEdges.push(e);
+      line.className = 'accept';
+      line.textContent = `Step ${stepNum++}: Add edge ${a}–${b} (cost ${e.w})`;
+    } else {
+      line.className = 'reject';
+      line.textContent = `Step ${stepNum++}: Skip edge ${a}–${b} (cost ${e.w}) — forms cycle`;
+    }
+    stepsDiv.appendChild(line);
+    stepsDiv.scrollTop = stepsDiv.scrollHeight;
+    updateStats();
+    draw();
+
+    if (animated) {
+      animateTimer = setTimeout(processNext, 700);
+    } else {
+      processNext();
+    }
+  }
+
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  processNext();
+}
+
+function updateStats() {
+  document.getElementById('statV').textContent = cities.length;
+  document.getElementById('statE').textContent = edges.length;
+  document.getElementById('statMSTedges').textContent = mstEdges.length;
+  document.getElementById('statCost').textContent = mstEdges.reduce((s,e)=>s+e.w,0);
+}
+
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+
+  if (cities.length > 1) {
+    ctx.strokeStyle = COLORS.edgeFaint;
+    ctx.lineWidth = 1;
+    ctx.font = '11px "JetBrains Mono", monospace';
+    ctx.fillStyle = COLORS.edgeLabel;
+    for (const e of edges) {
+      const a = cities[e.u], b = cities[e.v];
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      const mx = (a.x + b.x)/2, my = (a.y + b.y)/2;
+      ctx.fillText(e.w, mx + 3, my - 3);
+    }
+  }
+
+  // MST edges with glow
+  for (const e of mstEdges) {
+    const a = cities[e.u], b = cities[e.v];
+    ctx.shadowColor = COLORS.mstGlow;
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = COLORS.mst;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    const mx = (a.x + b.x)/2, my = (a.y + b.y)/2;
+    ctx.fillStyle = 'rgba(10, 10, 20, 0.85)';
+    const label = String(e.w);
+    const labelW = ctx.measureText(label).width + 10;
+    ctx.fillRect(mx - labelW/2, my - 12, labelW, 18);
+    ctx.fillStyle = COLORS.mst;
+    ctx.font = 'bold 12px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, mx, my - 3);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  // Cities
+  for (let i = 0; i < cities.length; i++) {
+    const c = cities[i];
+
+    // outer ring
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 22, 0, Math.PI*2);
+    ctx.fillStyle = COLORS.cityRing;
+    ctx.fill();
+
+    // glow
+    ctx.shadowColor = COLORS.city;
+    ctx.shadowBlur = 16;
+
+    // body
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 15, 0, Math.PI*2);
+    const grad = ctx.createRadialGradient(c.x - 4, c.y - 4, 2, c.x, c.y, 15);
+    grad.addColorStop(0, '#ff7aac');
+    grad.addColorStop(1, COLORS.city);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // ring border
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // label
+    ctx.fillStyle = COLORS.cityLabel;
+    ctx.font = 'bold 13px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cityNames[i], c.x, c.y);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+
+canvas.addEventListener('click', (e) => {
+  if (mode !== 'add') return;
+  if (cities.length >= cityNames.length) {
+    alert('Maximum cities reached.');
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  cities.push({ id: cities.length, x, y });
+  mstEdges = [];
+  buildEdges();
+  setStatus('Idle');
+  updateStats();
+  draw();
+});
+
+document.getElementById('btnAdd').addEventListener('click', () => {
+  mode = 'add';
+  setStatus('Add Mode', 'var(--success)');
+});
+
+document.getElementById('btnRun').addEventListener('click', () => {
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  runKruskal(false);
+});
+
+document.getElementById('btnAnimate').addEventListener('click', () => {
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  runKruskal(true);
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  cities = []; edges = []; mstEdges = [];
+  document.getElementById('steps').innerHTML = '<div style="color: var(--text-faint); font-style: italic;">Add cities to begin...</div>';
+  setStatus('Idle');
+  updateStats();
+  draw();
+});
+
+document.getElementById('btnSample').addEventListener('click', () => {
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  cities = [
+    { x: W*0.20, y: H*0.25 },
+    { x: W*0.70, y: H*0.18 },
+    { x: W*0.85, y: H*0.55 },
+    { x: W*0.55, y: H*0.75 },
+    { x: W*0.20, y: H*0.70 },
+    { x: W*0.50, y: H*0.45 }
+  ];
+  mstEdges = [];
+  buildEdges();
+  setStatus('Sample Loaded', 'var(--accent-2)');
+  updateStats();
+  draw();
+});
+
+/* ============================================================
+   GeoGebra Applet
+   ============================================================ */
+const ggbParams = {
+  appName: 'geometry',
+  width: 800,
+  height: 480,
+  showToolBar: false,
+  showAlgebraInput: false,
+  showMenuBar: false,
+  enableRightClick: false,
+  enableShiftDragZoom: true,
+  showResetIcon: true,
+  language: 'en',
+  appletOnLoad: function(api) {
+    const cmds = [
+      'A = (1, 5)',
+      'B = (5, 6)',
+      'C = (8, 3)',
+      'D = (5, 1)',
+      'E = (2, 2)',
+
+      's1 = Segment(A, B)',
+      's2 = Segment(B, C)',
+      's3 = Segment(C, D)',
+      's4 = Segment(D, E)',
+
+      'SetColor(s1, 0, 0.6, 0)',
+      'SetColor(s2, 0, 0.6, 0)',
+      'SetColor(s3, 0, 0.6, 0)',
+      'SetColor(s4, 0, 0.6, 0)',
+
+      'SetLineThickness(s1, 5)',
+      'SetLineThickness(s2, 5)',
+      'SetLineThickness(s3, 5)',
+      'SetLineThickness(s4, 5)',
+
+      'Total = Distance(A,B) + Distance(B,C) + Distance(C,D) + Distance(D,E)',
+      'TotalText = Text("Total MST cost = " + (Round(Total * 100) / 100), (0.5, 7.5))',
+      'SetColor(TotalText, 0, 0.4, 0)'
+    ];
+    cmds.forEach(c => {
+      try { api.evalCommand(c); }
+      catch (err) { console.warn('GeoGebra cmd failed:', c, err); }
+    });
+  }
+};
+
+const ggbApplet = new GGBApplet(ggbParams, true);
+window.addEventListener('load', () => {
+  ggbApplet.inject('ggb-element');
+  resizeCanvas();
+});
+</script>
+
+</body>
+</html>
