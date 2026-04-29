@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Minimum Spanning Tree - Connect Cities with Minimum Cost</title>
+<script src="https://www.geogebra.org/apps/deployggb.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, sans-serif;
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    color: #222;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  header {
+    text-align: center;
+    color: white;
+    margin-bottom: 20px;
+  }
+  header h1 { font-size: 1.8rem; margin-bottom: 6px; }
+  header p { opacity: 0.85; font-size: 0.95rem; }
+
+  .container {
+    max-width: 1300px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 20px;
+  }
+  @media (max-width: 980px) {
+    .container { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  }
+  .panel h2 {
+    font-size: 1.15rem;
+    color: #1e3c72;
+    margin-bottom: 12px;
+    border-bottom: 2px solid #e0e6f0;
+    padding-bottom: 6px;
+  }
+
+  #canvasWrap {
+    position: relative;
+    background: #f0f4fa;
+    border: 2px dashed #b0c2db;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  #cityCanvas {
+    display: block;
+    width: 100%;
+    height: 500px;
+    cursor: crosshair;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  button {
+    background: #2a5298;
+    color: white;
+    border: none;
+    padding: 9px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background 0.2s, transform 0.1s;
+  }
+  button:hover { background: #1e3c72; }
+  button:active { transform: scale(0.97); }
+  button.secondary { background: #6c757d; }
+  button.secondary:hover { background: #495057; }
+  button.success { background: #28a745; }
+  button.success:hover { background: #1e7e34; }
+  button.danger { background: #dc3545; }
+  button.danger:hover { background: #b02a37; }
+
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 10px;
+    background: #f6f9fc;
+    border-radius: 6px;
+    margin-bottom: 6px;
+    font-size: 0.92rem;
+  }
+  .info-row strong { color: #1e3c72; }
+
+  .step-list {
+    max-height: 220px;
+    overflow-y: auto;
+    background: #f6f9fc;
+    border-radius: 6px;
+    padding: 10px;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+  }
+  .step-list .accept { color: #28a745; }
+  .step-list .reject { color: #dc3545; }
+
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    font-size: 0.85rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .swatch {
+    width: 18px; height: 4px; border-radius: 2px;
+  }
+  .swatch.dot { width: 12px; height: 12px; border-radius: 50%; }
+
+  #ggb-element {
+    width: 100%;
+    min-height: 480px;
+  }
+
+  .algo-info {
+    background: #fff8e1;
+    border-left: 4px solid #ffb300;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    margin-top: 10px;
+  }
+
+  footer {
+    text-align: center;
+    color: rgba(255,255,255,0.85);
+    margin-top: 20px;
+    font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Minimum Spanning Tree Visualizer</h1>
+  <p>Connect multiple cities with minimum wiring / road cost using Kruskal's Algorithm</p>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <h2>Interactive City Network</h2>
+    <div id="canvasWrap">
+      <canvas id="cityCanvas"></canvas>
+    </div>
+
+    <div class="controls">
+      <button id="btnAdd" class="success">Add City Mode</button>
+      <button id="btnRun">Run Kruskal's MST</button>
+      <button id="btnAnimate">Animate Steps</button>
+      <button id="btnSample" class="secondary">Load Sample</button>
+      <button id="btnClear" class="danger">Clear All</button>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="swatch dot" style="background:#dc3545;"></span>City</div>
+      <div class="legend-item"><span class="swatch" style="background:#cccccc;"></span>Possible Edge</div>
+      <div class="legend-item"><span class="swatch" style="background:#28a745;"></span>MST Edge (selected)</div>
+    </div>
+
+    <div class="algo-info">
+      <strong>How Kruskal's Algorithm works:</strong>
+      Sort all edges by weight. Pick the smallest edge that does not form a cycle (using Union-Find).
+      Repeat until (V − 1) edges are chosen. The result is the Minimum Spanning Tree.
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Results</h2>
+    <div class="info-row"><span>Cities (V):</span> <strong id="statV">0</strong></div>
+    <div class="info-row"><span>Total possible edges:</span> <strong id="statE">0</strong></div>
+    <div class="info-row"><span>MST edges chosen:</span> <strong id="statMSTedges">0</strong></div>
+    <div class="info-row" style="background:#e8f5e9;">
+      <span>Minimum total cost:</span> <strong id="statCost" style="color:#28a745;">0</strong>
+    </div>
+
+    <h2 style="margin-top:18px;">Algorithm Steps</h2>
+    <div class="step-list" id="steps">Add cities to begin...</div>
+  </div>
+
+  <div class="panel" style="grid-column: 1 / -1;">
+    <h2>GeoGebra Applet — Geometric Visualization</h2>
+    <p style="font-size:0.9rem; color:#555; margin-bottom:10px;">
+      The GeoGebra applet below provides a parallel geometric construction.
+      Drag the points A, B, C, D, E to reshape the network and observe how distances change.
+    </p>
+    <div id="ggb-element"></div>
+  </div>
+
+</div>
+
+<footer>
+  Discrete Mathematics Project — MST | Kruskal's Algorithm | Java Applet ported to JavaScript + GeoGebra
+</footer>
+
+<script>
+/* ============================================================
+   MST Visualizer using Kruskal's Algorithm with Union-Find
+   ============================================================ */
+
+const canvas = document.getElementById('cityCanvas');
+const ctx = canvas.getContext('2d');
+
+let cities = [];   // {id, name, x, y}
+let edges = [];    // {u, v, w}
+let mstEdges = []; // selected for MST
+let mode = 'add';
+let animateTimer = null;
+
+const cityNames = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N'];
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+  draw();
+}
+window.addEventListener('resize', resizeCanvas);
+
+function dist(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y;
+  return Math.sqrt(dx*dx + dy*dy);
+}
+
+function buildEdges() {
+  edges = [];
+  for (let i = 0; i < cities.length; i++) {
+    for (let j = i+1; j < cities.length; j++) {
+      edges.push({
+        u: i, v: j,
+        w: Math.round(dist(cities[i], cities[j]))
+      });
+    }
+  }
+}
+
+/* Union-Find (Disjoint Set Union) */
+class DSU {
+  constructor(n) {
+    this.p = Array.from({length:n}, (_,i)=>i);
+    this.r = new Array(n).fill(0);
+  }
+  find(x) {
+    while (this.p[x] !== x) {
+      this.p[x] = this.p[this.p[x]];
+      x = this.p[x];
+    }
+    return x;
+  }
+  union(a, b) {
+    const ra = this.find(a), rb = this.find(b);
+    if (ra === rb) return false;
+    if (this.r[ra] < this.r[rb]) this.p[ra] = rb;
+    else if (this.r[ra] > this.r[rb]) this.p[rb] = ra;
+    else { this.p[rb] = ra; this.r[ra]++; }
+    return true;
+  }
+}
+
+function runKruskal(animated = false) {
+  buildEdges();
+  mstEdges = [];
+  const stepsDiv = document.getElementById('steps');
+  stepsDiv.innerHTML = '';
+
+  if (cities.length < 2) {
+    stepsDiv.innerHTML = 'Need at least 2 cities to build a tree.';
+    updateStats();
+    draw();
+    return;
+  }
+
+  const sorted = [...edges].sort((a,b) => a.w - b.w);
+  const dsu = new DSU(cities.length);
+
+  let stepNum = 1;
+  let idx = 0;
+
+  function processNext() {
+    if (idx >= sorted.length || mstEdges.length === cities.length - 1) {
+      const line = document.createElement('div');
+      line.innerHTML = `<strong>Done.</strong> MST has ${mstEdges.length} edges, total cost = <strong>${mstEdges.reduce((s,e)=>s+e.w,0)}</strong>`;
+      stepsDiv.appendChild(line);
+      stepsDiv.scrollTop = stepsDiv.scrollHeight;
+      updateStats();
+      draw();
+      return;
+    }
+    const e = sorted[idx++];
+    const a = cityNames[e.u], b = cityNames[e.v];
+    const line = document.createElement('div');
+    if (dsu.union(e.u, e.v)) {
+      mstEdges.push(e);
+      line.className = 'accept';
+      line.textContent = `Step ${stepNum++}: ✓ Add edge ${a}-${b} (cost ${e.w})`;
+    } else {
+      line.className = 'reject';
+      line.textContent = `Step ${stepNum++}: ✗ Skip edge ${a}-${b} (cost ${e.w}) — forms cycle`;
+    }
+    stepsDiv.appendChild(line);
+    stepsDiv.scrollTop = stepsDiv.scrollHeight;
+    updateStats();
+    draw();
+
+    if (animated) {
+      animateTimer = setTimeout(processNext, 700);
+    } else {
+      processNext();
+    }
+  }
+
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  processNext();
+}
+
+function updateStats() {
+  document.getElementById('statV').textContent = cities.length;
+  document.getElementById('statE').textContent = edges.length;
+  document.getElementById('statMSTedges').textContent = mstEdges.length;
+  document.getElementById('statCost').textContent = mstEdges.reduce((s,e)=>s+e.w,0);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // draw all possible edges faintly
+  if (cities.length > 1) {
+    ctx.strokeStyle = '#d0d6df';
+    ctx.lineWidth = 1;
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#888';
+    for (const e of edges) {
+      const a = cities[e.u], b = cities[e.v];
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      const mx = (a.x + b.x)/2, my = (a.y + b.y)/2;
+      ctx.fillText(e.w, mx, my);
+    }
+  }
+
+  // draw MST edges
+  ctx.strokeStyle = '#28a745';
+  ctx.lineWidth = 3.5;
+  ctx.fillStyle = '#1e7e34';
+  ctx.font = 'bold 12px sans-serif';
+  for (const e of mstEdges) {
+    const a = cities[e.u], b = cities[e.v];
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    const mx = (a.x + b.x)/2, my = (a.y + b.y)/2;
+    ctx.fillText(e.w, mx, my - 4);
+  }
+
+  // draw cities
+  for (let i = 0; i < cities.length; i++) {
+    const c = cities[i];
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 14, 0, Math.PI*2);
+    ctx.fillStyle = '#dc3545';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(cityNames[i], c.x, c.y);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+
+canvas.addEventListener('click', (e) => {
+  if (mode !== 'add') return;
+  if (cities.length >= cityNames.length) {
+    alert('Maximum cities reached.');
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  cities.push({ id: cities.length, x, y });
+  mstEdges = [];
+  buildEdges();
+  updateStats();
+  draw();
+});
+
+document.getElementById('btnAdd').addEventListener('click', () => {
+  mode = 'add';
+});
+
+document.getElementById('btnRun').addEventListener('click', () => {
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  runKruskal(false);
+});
+
+document.getElementById('btnAnimate').addEventListener('click', () => {
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  runKruskal(true);
+});
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  cities = []; edges = []; mstEdges = [];
+  document.getElementById('steps').innerHTML = 'Add cities to begin...';
+  updateStats();
+  draw();
+});
+
+document.getElementById('btnSample').addEventListener('click', () => {
+  if (animateTimer) { clearTimeout(animateTimer); animateTimer = null; }
+  const W = canvas.width, H = canvas.height;
+  cities = [
+    { x: W*0.20, y: H*0.25 },
+    { x: W*0.70, y: H*0.18 },
+    { x: W*0.85, y: H*0.55 },
+    { x: W*0.55, y: H*0.75 },
+    { x: W*0.20, y: H*0.70 },
+    { x: W*0.50, y: H*0.45 }
+  ];
+  mstEdges = [];
+  buildEdges();
+  updateStats();
+  draw();
+});
+
+/* ============================================================
+   GeoGebra Applet — geometric MST illustration
+   ============================================================ */
+const ggbParams = {
+  appName: 'geometry',
+  width: 800,
+  height: 480,
+  showToolBar: false,
+  showAlgebraInput: false,
+  showMenuBar: false,
+  enableRightClick: false,
+  enableShiftDragZoom: true,
+  showResetIcon: true,
+  language: 'en',
+  appletOnLoad: function(api) {
+    const cmds = [
+      // five draggable cities
+      'A = (1, 5)',
+      'B = (5, 6)',
+      'C = (8, 3)',
+      'D = (5, 1)',
+      'E = (2, 2)',
+
+      // named MST-like segments (so SetColor has a target)
+      's1 = Segment(A, B)',
+      's2 = Segment(B, C)',
+      's3 = Segment(C, D)',
+      's4 = Segment(D, E)',
+
+      'SetColor(s1, 0, 0.6, 0)',
+      'SetColor(s2, 0, 0.6, 0)',
+      'SetColor(s3, 0, 0.6, 0)',
+      'SetColor(s4, 0, 0.6, 0)',
+
+      'SetLineThickness(s1, 5)',
+      'SetLineThickness(s2, 5)',
+      'SetLineThickness(s3, 5)',
+      'SetLineThickness(s4, 5)',
+
+      // total distance computed inline (no intermediate variables)
+      'Total = Distance(A,B) + Distance(B,C) + Distance(C,D) + Distance(D,E)',
+      'TotalText = Text("Total MST cost = " + (Round(Total * 100) / 100), (0.5, 7.5))',
+      'SetColor(TotalText, 0, 0.4, 0)'
+    ];
+    cmds.forEach(c => {
+      try { api.evalCommand(c); }
+      catch (err) { console.warn('GeoGebra cmd failed:', c, err); }
+    });
+  }
+};
+
+const ggbApplet = new GGBApplet(ggbParams, true);
+window.addEventListener('load', () => {
+  ggbApplet.inject('ggb-element');
+  resizeCanvas();
+});
+</script>
+
+</body>
+</html>
